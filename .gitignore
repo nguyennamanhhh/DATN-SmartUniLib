@@ -75,3 +75,19 @@ dev_v4.txt
 api-out.json
 out.json
 **/test/*.*
+tests/concurrency/users.json
+tests/concurrency/test-users.json
+tests/concurrency/results/
+# Local environment secrets
+.env
+.env.*
+!.env.example
+
+# Clerk test users, sessions and tokens
+/tests/concurrency/users.json
+/tests/concurrency/test-users.json
+/tests/concurrency/test-users.backup.json
+
+# Raw test results, logs and local evidence
+/tests/concurrency/results/
+/tests/concurrency/*.log

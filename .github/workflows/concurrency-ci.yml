@@ -1,0 +1,45 @@
+
+name: SmartUniLib Concurrency CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-concurrency-scripts:
+    name: Validate concurrency test scripts
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Check booking-test.js syntax
+        run: node --check tests/concurrency/booking-test.js
+
+      - name: Check prepare-users.mjs syntax
+        run: node --check tests/concurrency/prepare-users.mjs
+
+      - name: Check refresh-tokens.mjs syntax
+        run: node --check tests/concurrency/refresh-tokens.mjs
+
+      - name: Check repair-sessions.mjs syntax
+        run: node --check tests/concurrency/repair-sessions.mjs
+
+      - name: Setup Grafana k6
+        uses: grafana/setup-k6-action@v1
+
+      - name: Check k6 installation
+        run: k6 version
+
+      - name: Verify test documentation
+        run: test -f tests/concurrency/README.md
