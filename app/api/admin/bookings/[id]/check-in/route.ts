@@ -356,7 +356,7 @@ export async function POST(_req: Request, { params }: Props) {
       return NextResponse.json(
         {
           message:
-            "Không thể check-in sớm vì phòng đang có lịch đặt khác trước giờ bắt đầu của bạn.",
+            "Không thể check-in sớm. Bạn chỉ được check-in trước tối đa 30 phút và phòng phải đang trống.",
         },
         {
           status: 409,
