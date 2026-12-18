@@ -110,6 +110,40 @@ jobs:
 
           echo "Clerk development key format verified"
 
+          echo "Checking Clerk Backend API connectivity..."
+
+          node <<'NODE'
+          (async () => {
+            try {
+              const response = await fetch(
+                "https://api.clerk.com/v1/users?limit=1",
+                {
+                  headers: {
+                    Authorization: "Bearer " + process.env.CLERK_SECRET_KEY
+                  },
+                  signal: AbortSignal.timeout(20000)
+                }
+              );
+
+              console.log(
+                "Clerk Backend API HTTP:",
+                response.status
+              );
+
+              if (!response.ok) {
+                process.exitCode = 1;
+              }
+            } catch (error) {
+              console.error(
+                "Clerk connection failed:",
+                error.cause?.code || error.name
+              );
+
+              process.exitCode = 1;
+            }
+          })();
+          NODE
+
           echo "Preparing static health check..."
 
           mkdir -p public
@@ -201,28 +235,12 @@ jobs:
 
           echo "Static server: PASS"
 
-          echo "Checking Clerk authentication route..."
+          echo "Starting authenticated integration tests..."
 
-          STATUS=$(curl -sS --noproxy "*" \
-            --connect-timeout 3 \
-            --max-time 60 \
-            -H "Accept: application/json" \
-            -o /dev/null \
-            -w "%{http_code}" \
-            http://127.0.0.1:3000/api/dev/auth-check || true)
-
-          echo "Authentication route HTTP: $STATUS"
-
-          if [ "$STATUS" != "401" ] && [ "$STATUS" != "307" ]; then
-            echo "ERROR: Authentication route not ready"
+          if ! node tests/concurrency/ci-integration.mjs; then
             show_diagnostics
             exit 1
           fi
-
-          echo "Authentication route is responding"
-          echo "Starting real concurrent booking tests..."
-
-          node tests/concurrency/ci-integration.mjs
 
       - name: Upload test evidence
         if: always()
