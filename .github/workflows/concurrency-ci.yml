@@ -43,8 +43,8 @@ jobs:
 
       - name: Verify test documentation
         run: test -f tests/concurrency/README.md
-        
-    integration-test:
+
+  integration-test:
     name: Real booking integration test (20/50)
     if: github.event_name == 'workflow_dispatch'
     needs: validate-concurrency-scripts
