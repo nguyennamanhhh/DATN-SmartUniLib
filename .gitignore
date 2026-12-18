@@ -84,9 +84,18 @@ tests/concurrency/results/
 !.env.example
 
 # Clerk test users, sessions and tokens
+
+# Root directory
+/users.json
+/test-users.json
+/test-users.backup.json
+/users.backup.json
+
+# Concurrency test directory
 /tests/concurrency/users.json
 /tests/concurrency/test-users.json
 /tests/concurrency/test-users.backup.json
+/tests/concurrency/users.backup.json
 
 # Raw test results, logs and local evidence
 /tests/concurrency/results/
