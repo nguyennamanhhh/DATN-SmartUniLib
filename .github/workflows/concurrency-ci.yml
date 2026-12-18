@@ -71,6 +71,7 @@ jobs:
 
     env:
       DATABASE_URL: mysql://root:ci-local-password@127.0.0.1:3306/smartunilib_ci
+      NEXT_TELEMETRY_DISABLED: "1"
 
     steps:
       - name: Checkout repository
@@ -108,43 +109,117 @@ jobs:
           fi
 
           echo "Clerk development key format verified"
-          echo "Starting Next.js development server..."
 
-          npm run dev -- --hostname 127.0.0.1 > "$RUNNER_TEMP/server.log" 2>&1 &
+          echo "Preparing static health check..."
+
+          mkdir -p public
+
+          HEALTH_FILE="ci-health-${GITHUB_RUN_ID}.svg"
+
+          echo '<svg xmlns="http://www.w3.org/2000/svg"/>' > "public/$HEALTH_FILE"
+
+          echo "Starting Next.js development server with Webpack..."
+
+          npm run dev -- --webpack --hostname 127.0.0.1 --port 3000 > "$RUNNER_TEMP/server.log" 2>&1 &
+
           SERVER_PID=$!
 
-          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          trap 'kill "$SERVER_PID" 2>/dev/null || true; rm -f "public/$HEALTH_FILE"' EXIT
+
+          show_diagnostics() {
+            echo "===== Sanitized server diagnostics ====="
+
+            node <<'NODE'
+          const fs = require("node:fs");
+          const path = process.env.RUNNER_TEMP + "/server.log";
+
+          if (!fs.existsSync(path)) {
+            console.log("Server log not found");
+            process.exit(0);
+          }
+
+          let log = fs.readFileSync(path, "utf8");
+
+          for (const name of [
+            "CLERK_SECRET_KEY",
+            "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY",
+            "DATABASE_URL"
+          ]) {
+            const value = process.env[name];
+
+            if (value) {
+              log = log.split(value).join("[REDACTED]");
+            }
+          }
+
+          log = log
+            .replace(/(?:sk|pk)_(?:test|live)_[A-Za-z0-9_+=/-]+/g, "[REDACTED]")
+            .replace(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, "[REDACTED_JWT]");
+
+          const lines = log.split("\n").filter(
+            line => !/authorization|cookie|password|token|secret|https?:\/\//i.test(line)
+          );
+
+          console.log(lines.slice(-60).join("\n"));
+          NODE
+
+            echo "===== End server diagnostics ====="
+          }
+
+          echo "Checking static server response..."
 
           STATUS="000"
 
-          for i in $(seq 1 60); do
+          for i in $(seq 1 20); do
             if ! kill -0 "$SERVER_PID" 2>/dev/null; then
               echo "ERROR: Next.js server stopped unexpectedly"
+              show_diagnostics
               exit 1
             fi
 
-            STATUS=$(curl -sS --connect-timeout 3 --max-time 30 \
-              -H "Accept: application/json" \
+            STATUS=$(curl -sS --noproxy "*" \
+              --connect-timeout 2 \
+              --max-time 5 \
               -o /dev/null \
               -w "%{http_code}" \
-              http://127.0.0.1:3000/api/dev/auth-check || true)
+              "http://127.0.0.1:3000/$HEALTH_FILE" || true)
 
-            echo "Attempt $i - HTTP $STATUS"
+            echo "Static attempt $i - HTTP $STATUS"
 
-            if [ "$STATUS" = "401" ] || [ "$STATUS" = "307" ]; then
-              echo "Server is responding"
+            if [ "$STATUS" = "200" ]; then
               break
             fi
 
             sleep 2
           done
 
-          if [ "$STATUS" != "401" ] && [ "$STATUS" != "307" ]; then
-            echo "ERROR: Server readiness check failed"
-            echo "Last HTTP status: $STATUS"
+          if [ "$STATUS" != "200" ]; then
+            echo "ERROR: Next.js static server not ready"
+            show_diagnostics
             exit 1
           fi
 
+          echo "Static server: PASS"
+
+          echo "Checking Clerk authentication route..."
+
+          STATUS=$(curl -sS --noproxy "*" \
+            --connect-timeout 3 \
+            --max-time 60 \
+            -H "Accept: application/json" \
+            -o /dev/null \
+            -w "%{http_code}" \
+            http://127.0.0.1:3000/api/dev/auth-check || true)
+
+          echo "Authentication route HTTP: $STATUS"
+
+          if [ "$STATUS" != "401" ] && [ "$STATUS" != "307" ]; then
+            echo "ERROR: Authentication route not ready"
+            show_diagnostics
+            exit 1
+          fi
+
+          echo "Authentication route is responding"
           echo "Starting real concurrent booking tests..."
 
           node tests/concurrency/ci-integration.mjs
