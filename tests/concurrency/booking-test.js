@@ -47,6 +47,10 @@ export const options = {
   },
 
   thresholds: {
+    http_reqs: [`count==${USERS}`],
+    iterations: [`count==${USERS}`],
+    booking_created: ["count==1"],
+    booking_conflicts: [`count==${USERS - 1}`],
     booking_other_errors: ["count==0"],
   },
 };
@@ -56,6 +60,9 @@ const bookingConflicts = new Counter("booking_conflicts");
 const bookingOtherErrors = new Counter("booking_other_errors");
 
 export default function () {
+  bookingCreated.add(0);
+  bookingConflicts.add(0);
+  bookingOtherErrors.add(0);
   const userNumber = __VU;
 
   const token = tokens[userNumber - 1];
