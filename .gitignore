@@ -100,3 +100,7 @@ tests/concurrency/results/
 # Raw test results, logs and local evidence
 /tests/concurrency/results/
 /tests/concurrency/*.log
+
+# Verified concurrency test evidence
+!/docs/evidence/concurrency/run-20261219-004021-20/requests.log
+!/docs/evidence/concurrency/run-20261219-004842-50/requests.log

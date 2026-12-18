@@ -1,0 +1,5 @@
+run_id,date_local,requests,unique_ids,http_201,http_409,other_errors,db_before,db_after,exit_code,result,storage
+run-01,unverified_file_mtime_2026-12-05,20,,1,19,0,,,,INCOMPLETE_EVIDENCE,local_archive
+run-02,unverified_file_mtime_2026-12-05,50,,1,49,0,,,,INCOMPLETE_EVIDENCE,local_archive
+run-20261219-004021-20,2026-12-19,20,20,1,19,0,0,1,0,PASS,repository
+run-20261219-004842-50,2026-12-19,50,50,1,49,0,0,1,0,PASS,repository
