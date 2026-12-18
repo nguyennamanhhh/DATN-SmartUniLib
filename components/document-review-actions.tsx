@@ -2,37 +2,29 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  CheckCircle2,
-  XCircle,
-} from "lucide-react";
+import { CheckCircle2, Loader2, XCircle } from "lucide-react";
+
+import { useToast } from "@/components/v2/toast-provider";
 
 type Props = {
   documentId: string;
 };
 
-export function DocumentReviewActions({
-  documentId,
-}: Props) {
+export function DocumentReviewActions({ documentId }: Props) {
   const router = useRouter();
+  const { showToast } = useToast();
 
-  const [rejectionReason, setRejectionReason] =
-    useState("");
-
+  const [rejectionReason, setRejectionReason] = useState("");
+  const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [activeAction, setActiveAction] = useState<"APPROVE" | "REJECT" | null>(
+    null,
+  );
 
-  const [activeAction, setActiveAction] = useState<
-    "APPROVE" | "REJECT" | null
-  >(null);
-
-  async function review(
-    action: "APPROVE" | "REJECT",
-  ) {
-    if (
-      action === "REJECT" &&
-      !rejectionReason.trim()
-    ) {
-      alert("Vui lòng nhập lý do từ chối.");
+  async function review(action: "APPROVE" | "REJECT") {
+    setError("");
+    if (action === "REJECT" && !rejectionReason.trim()) {
+      setError("Vui lòng nhập lý do từ chối trước khi từ chối tài liệu.");
       return;
     }
 
@@ -41,49 +33,34 @@ export function DocumentReviewActions({
       setActiveAction(action);
 
       const response = await fetch(
-        `/api/admin/documents/${documentId}/review`,
+        `/api/admin/documents/${encodeURIComponent(documentId)}/review`,
         {
           method: "POST",
-
-          headers: {
-            "Content-Type": "application/json",
-          },
-
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             action,
-
             rejectionReason:
-              action === "REJECT"
-                ? rejectionReason
-                : null,
+              action === "REJECT" ? rejectionReason.trim() : null,
           }),
         },
       );
 
-      const data = await response.json();
-
+      const data = await response.json().catch(() => ({}));
       if (!response.ok) {
-        throw new Error(
-          data.message ||
-            "Không thể xử lý tài liệu",
-        );
+        throw new Error(data.message || "Không thể xử lý tài liệu");
       }
 
-      alert(
+      showToast(
         action === "APPROVE"
-          ? "Đã duyệt tài liệu."
+          ? "Đã phê duyệt tài liệu thành công."
           : "Đã từ chối tài liệu.",
       );
-
       router.push("/admin/documents");
       router.refresh();
-    } catch (error) {
-      const message =
-        error instanceof Error
-          ? error.message
-          : "Có lỗi xảy ra";
-
-      alert(message);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Có lỗi xảy ra";
+      setError(msg);
+      showToast(msg, "error");
     } finally {
       setLoading(false);
       setActiveAction(null);
@@ -91,69 +68,70 @@ export function DocumentReviewActions({
   }
 
   return (
-    <section className="rounded-xl border bg-white p-4 sm:p-6">
-      <div className="min-w-0">
-        <h2 className="text-lg font-semibold">
-          Kiểm duyệt tài liệu
-        </h2>
+    <section className="panel p-6">
+      <h2 className="text-lg font-bold">Kiểm duyệt tài liệu</h2>
+      <p className="mt-1 text-sm text-[var(--muted)]">
+        Phê duyệt để xuất bản tài liệu ra thư viện số, hoặc nhập lý do nếu cần
+        từ chối.
+      </p>
 
-        <p className="mt-1 text-sm leading-6 text-muted-foreground">
-          Duyệt tài liệu hoặc nhập lý do nếu cần từ chối.
-        </p>
-      </div>
-
-      {/* Lý do từ chối */}
-      <div className="mt-5 sm:mt-6">
-        <label className="mb-2 block text-sm font-medium">
-          Lý do từ chối
+      <div className="mt-5">
+        <label
+          htmlFor="doc-detail-reject"
+          className="mb-2 block text-sm font-semibold"
+        >
+          Lý do từ chối (chỉ bắt buộc khi từ chối)
         </label>
-
         <textarea
+          id="doc-detail-reject"
           value={rejectionReason}
-          onChange={(e) =>
-            setRejectionReason(e.target.value)
-          }
-          placeholder="Chỉ cần nhập khi bạn muốn từ chối tài liệu..."
+          onChange={(e) => {
+            setRejectionReason(e.target.value);
+            setError("");
+          }}
+          placeholder="Nhập lý do từ chối tài liệu..."
           disabled={loading}
-          rows={5}
-          className="min-h-32 w-full resize-y rounded-lg border bg-white px-3 py-2.5 text-base outline-none transition focus:border-black disabled:cursor-not-allowed disabled:bg-gray-50 disabled:opacity-70 sm:text-sm"
+          rows={4}
+          maxLength={2000}
+          className="ad-textarea"
         />
-
-        <p className="mt-2 text-xs leading-5 text-muted-foreground">
-          Nếu duyệt tài liệu, bạn có thể để trống nội dung này.
-        </p>
       </div>
 
-      {/* Actions */}
-      <div className="mt-6 grid gap-3 sm:grid-cols-2">
+      {error && (
+        <p className="mt-3 text-sm font-semibold text-[var(--ad-red)]" role="alert">
+          {error}
+        </p>
+      )}
+
+      <div className="mt-5 flex flex-wrap gap-3">
         <button
           type="button"
           disabled={loading}
-          onClick={() =>
-            review("APPROVE")
-          }
-          className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-black px-4 py-3 text-sm font-medium text-white transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
+          onClick={() => review("APPROVE")}
+          className="ad-btn primary flex-1 sm:flex-none"
         >
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
-
-          {loading &&
-          activeAction === "APPROVE"
+          {loading && activeAction === "APPROVE" ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <CheckCircle2 className="h-4 w-4" />
+          )}
+          {loading && activeAction === "APPROVE"
             ? "Đang duyệt..."
-            : "Duyệt tài liệu"}
+            : "Phê duyệt tài liệu"}
         </button>
 
         <button
           type="button"
           disabled={loading}
-          onClick={() =>
-            review("REJECT")
-          }
-          className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-red-200 bg-white px-4 py-3 text-sm font-medium text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+          onClick={() => review("REJECT")}
+          className="ad-btn danger flex-1 sm:flex-none"
         >
-          <XCircle className="h-4 w-4 shrink-0" />
-
-          {loading &&
-          activeAction === "REJECT"
+          {loading && activeAction === "REJECT" ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <XCircle className="h-4 w-4" />
+          )}
+          {loading && activeAction === "REJECT"
             ? "Đang từ chối..."
             : "Từ chối tài liệu"}
         </button>

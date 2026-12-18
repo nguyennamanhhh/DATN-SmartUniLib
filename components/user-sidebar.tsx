@@ -6,66 +6,63 @@ import { useClerk } from "@clerk/nextjs";
 import {
   BookOpen,
   CalendarDays,
-  ChevronLeft,
-  ChevronRight,
-  FileUp,
+  ChevronsUpDown,
+  CircleHelp,
+  DoorOpen,
+  Files,
   LayoutDashboard,
   Library,
   LogOut,
-  X,
+  Moon,
+  Sun,
+  Upload,
 } from "lucide-react";
 
-type UserSidebarProps = {
-  collapsed: boolean;
-  onToggle: () => void;
+import { useTheme } from "@/components/v2/theme-provider";
+import { getInitials } from "@/lib/ui-helpers";
 
-  // Dùng cho sidebar mobile
-  mobile?: boolean;
-  onNavigate?: () => void;
+export type StudentShellUser = {
+  fullName: string;
+  email: string;
+  studentId: string | null;
+  noShowCount: number;
+  bannedUntil: string | null;
+  isBanned: boolean;
 };
 
-const menuItems = [
-  {
-    href: "/dashboard",
-    label: "Trang chủ",
-    icon: LayoutDashboard,
-  },
-  {
-    href: "/documents",
-    label: "Thư viện số",
-    icon: Library,
-  },
-  {
-    href: "/documents/upload",
-    label: "Upload tài liệu",
-    icon: FileUp,
-  },
-  {
-    href: "/rooms",
-    label: "Đặt phòng",
-    icon: BookOpen,
-  },
-  {
-    href: "/bookings",
-    label: "Lịch đặt phòng",
-    icon: CalendarDays,
-  },
+type UserSidebarProps = {
+  user: StudentShellUser;
+  upcomingBookingsCount: number;
+  mobileOpen: boolean;
+  onCloseMobile: () => void;
+  onOpenHelp: () => void;
+  onOpenProfile: () => void;
+};
+
+const navItems = [
+  { href: "/dashboard", label: "Tổng quan", icon: LayoutDashboard },
+  { href: "/documents", label: "Thư viện số", icon: Library },
+  { href: "/documents/upload", label: "Đăng tải tài liệu", icon: Upload },
+  { href: "/my-documents", label: "Tài liệu của tôi", icon: Files },
+  { href: "/rooms", label: "Đặt phòng học", icon: DoorOpen },
+  { href: "/bookings", label: "Lịch của tôi", icon: CalendarDays, badge: true },
 ];
 
 export function UserSidebar({
-  collapsed,
-  onToggle,
-  mobile = false,
-  onNavigate,
+  user,
+  upcomingBookingsCount,
+  mobileOpen,
+  onCloseMobile,
+  onOpenHelp,
+  onOpenProfile,
 }: UserSidebarProps) {
   const pathname = usePathname();
   const { signOut } = useClerk();
+  const { dark, mounted, toggleTheme } = useTheme();
 
   function isActive(href: string) {
-    if (href === "/dashboard") {
-      return pathname === "/dashboard";
-    }
-
+    if (href === "/dashboard") return pathname === "/dashboard";
+    if (href === "/documents/upload") return pathname === "/documents/upload";
     if (href === "/documents") {
       return (
         pathname === "/documents" ||
@@ -73,132 +70,112 @@ export function UserSidebar({
           !pathname.startsWith("/documents/upload"))
       );
     }
-
-    if (href === "/documents/upload") {
-      return pathname === "/documents/upload";
-    }
-
-    return (
-      pathname === href ||
-      pathname.startsWith(`${href}/`)
-    );
+    return pathname === href || pathname.startsWith(`${href}/`);
   }
+
+  const initials = getInitials(user.fullName || user.email);
 
   return (
     <aside
-      className={`sticky top-0 flex h-screen shrink-0 flex-col border-r bg-white transition-all duration-300 ${
-        mobile
-          ? "w-64"
-          : collapsed
-            ? "w-24"
-            : "w-64"
-      }`}
+      id="student-sidebar"
+      className={`sidebar ${mobileOpen ? "open" : ""}`}
+      aria-label="Thanh điều hướng sinh viên"
     >
-      {/* Logo + Toggle / Close */}
-      <div
-        className={`flex h-16 items-center border-b ${
-          !mobile && collapsed
-            ? "justify-between px-3"
-            : "justify-between px-5"
-        }`}
+      <Link
+        className="brand"
+        href="/dashboard"
+        onClick={onCloseMobile}
+        aria-label="SmartUniLib"
       >
-        <Link
-          href="/dashboard"
-          onClick={onNavigate}
-          className="text-lg font-bold"
-        >
-          {!mobile && collapsed
-            ? "SUL"
-            : "SmartUniLib"}
-        </Link>
+        <span className="brand-mark">
+          <BookOpen className="h-6 w-6" />
+        </span>
+        <span>
+          <strong>
+            SmartUni<span>Lib</span>
+          </strong>
+          <small>THƯ VIỆN ĐẠI HỌC</small>
+        </span>
+      </Link>
 
-        <button
-          type="button"
-          onClick={onToggle}
-          className="flex h-9 w-9 items-center justify-center rounded-lg text-gray-500 transition hover:bg-gray-100 hover:text-black"
-          title={
-            mobile
-              ? "Đóng menu"
-              : collapsed
-                ? "Mở rộng sidebar"
-                : "Thu gọn sidebar"
-          }
-        >
-          {mobile ? (
-            <X className="h-5 w-5" />
-          ) : collapsed ? (
-            <ChevronRight className="h-5 w-5" />
-          ) : (
-            <ChevronLeft className="h-5 w-5" />
-          )}
-        </button>
+      <div className="sidebar-body">
+        <div className="nav-label">KHÔNG GIAN CỦA BẠN</div>
+        <nav aria-label="Điều hướng chính">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = isActive(item.href);
+
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={onCloseMobile}
+                aria-current={active ? "page" : undefined}
+                className={`nav-link ${active ? "active" : ""}`}
+              >
+                <Icon className="h-[19px] w-[19px]" />
+                <span>{item.label}</span>
+                {item.badge && (
+                  <span className="nav-count">{upcomingBookingsCount}</span>
+                )}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="nav-label secondary">TÀI KHOẢN</div>
+        <nav aria-label="Tài khoản">
+          <button
+            type="button"
+            className="nav-link"
+            onClick={toggleTheme}
+          >
+            {mounted && dark ? (
+              <Sun className="h-[19px] w-[19px]" />
+            ) : (
+              <Moon className="h-[19px] w-[19px]" />
+            )}
+            <span>{mounted && dark ? "Giao diện sáng" : "Giao diện tối"}</span>
+          </button>
+
+          <button
+            type="button"
+            className="nav-link"
+            onClick={() => {
+              onCloseMobile();
+              onOpenHelp();
+            }}
+          >
+            <CircleHelp className="h-[19px] w-[19px]" />
+            <span>Trợ giúp</span>
+          </button>
+
+          <button
+            type="button"
+            className="nav-link danger-link"
+            onClick={() => signOut({ redirectUrl: "/sign-in" })}
+          >
+            <LogOut className="h-[19px] w-[19px]" />
+            <span>Đăng xuất</span>
+          </button>
+        </nav>
       </div>
 
-      {/* Menu */}
-      <nav className="flex-1 space-y-1 p-3">
-        {menuItems.map((item) => {
-          const Icon = item.icon;
-          const active = isActive(item.href);
-
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={onNavigate}
-              title={
-                !mobile && collapsed
-                  ? item.label
-                  : undefined
-              }
-              className={`flex items-center rounded-lg transition ${
-                !mobile && collapsed
-                  ? "justify-center px-3 py-3"
-                  : "gap-3 px-3 py-2.5"
-              } ${
-                active
-                  ? "bg-black text-white"
-                  : "text-gray-600 hover:bg-gray-100 hover:text-black"
-              }`}
-            >
-              <Icon className="h-5 w-5 shrink-0" />
-
-              {(mobile || !collapsed) && (
-                <span className="text-sm font-medium">
-                  {item.label}
-                </span>
-              )}
-            </Link>
-          );
-        })}
-      </nav>
-
-      {/* Đăng xuất */}
-      <div className="border-t p-3">
+      <div className="sidebar-footer">
         <button
           type="button"
-          onClick={() =>
-            signOut({
-              redirectUrl: "/sign-in",
-            })
-          }
-          title={
-            !mobile && collapsed
-              ? "Đăng xuất"
-              : undefined
-          }
-          className={`flex w-full items-center rounded-lg text-red-600 transition hover:bg-red-50 ${
-            !mobile && collapsed
-              ? "justify-center px-3 py-3"
-              : "gap-3 px-3 py-2.5"
-          }`}
+          className="profile"
+          onClick={() => {
+            onCloseMobile();
+            onOpenProfile();
+          }}
         >
-          <LogOut className="h-5 w-5 shrink-0" />
-
-          {(mobile || !collapsed) && (
-            <span className="text-sm font-medium">
-              Đăng xuất
-            </span>
-          )}
+          <span className="avatar">{initials}</span>
+          <span className="profile-text">
+            <strong>{user.fullName}</strong>
+            <small>{user.studentId ? `MSSV · ${user.studentId}` : "Sinh viên"}</small>
+          </span>
+          <ChevronsUpDown className="h-4 w-4 shrink-0 text-[var(--muted)]" />
         </button>
       </div>
     </aside>

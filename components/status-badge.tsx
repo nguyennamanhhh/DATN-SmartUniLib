@@ -1,83 +1,106 @@
+import {
+  AlertTriangle,
+  CalendarCheck,
+  CheckCircle2,
+  Clock3,
+  Info,
+  ShieldAlert,
+  XCircle,
+} from "lucide-react";
+
 type StatusBadgeProps = {
   status: string;
+  context?: "default" | "complaint";
 };
 
-const statusConfig: Record<
-  string,
-  {
-    label: string;
-    className: string;
-  }
-> = {
+type BadgeSpec = {
+  label: string;
+  tone: "green" | "amber" | "red" | "blue" | "gray";
+  icon: React.ElementType;
+};
+
+const statusMap: Record<string, BadgeSpec> = {
   PENDING: {
     label: "Chờ duyệt",
-    className:
-      "bg-yellow-100 text-yellow-700 border-yellow-200",
+    tone: "amber",
+    icon: Clock3,
   },
-
   APPROVED: {
     label: "Đã duyệt",
-    className:
-      "bg-green-100 text-green-700 border-green-200",
+    tone: "green",
+    icon: CheckCircle2,
   },
-
   REJECTED: {
     label: "Từ chối",
-    className:
-      "bg-red-100 text-red-700 border-red-200",
+    tone: "red",
+    icon: XCircle,
   },
-
   UNDER_REVIEW: {
     label: "Đang xem xét",
-    className:
-      "bg-orange-100 text-orange-700 border-orange-200",
+    tone: "amber",
+    icon: ShieldAlert,
   },
-
   REMOVED: {
-    label: "Đã gỡ",
-    className:
-      "bg-gray-100 text-gray-700 border-gray-200",
+    label: "Đã gỡ bỏ",
+    tone: "red",
+    icon: XCircle,
   },
-
   CONFIRMED: {
     label: "Đã xác nhận",
-    className:
-      "bg-blue-100 text-blue-700 border-blue-200",
+    tone: "blue",
+    icon: CalendarCheck,
   },
-
+  CHECKED_IN: {
+    label: "Đã nhận phòng",
+    tone: "green",
+    icon: CheckCircle2,
+  },
+  WAITING: {
+    label: "Chờ cập nhật",
+    tone: "amber",
+    icon: Clock3,
+  },
   CANCELLED_BY_USER: {
     label: "Đã hủy",
-    className:
-      "bg-gray-100 text-gray-700 border-gray-200",
+    tone: "gray",
+    icon: XCircle,
   },
-
   NO_SHOW: {
-    label: "No-show",
-    className:
-      "bg-red-100 text-red-700 border-red-200",
+    label: "Vắng mặt",
+    tone: "red",
+    icon: AlertTriangle,
   },
-
   UPHELD: {
-    label: "Khiếu nại đúng",
-    className:
-      "bg-red-100 text-red-700 border-red-200",
+    label: "Khiếu nại hợp lệ",
+    tone: "green",
+    icon: CheckCircle2,
   },
 };
 
 export function StatusBadge({
   status,
+  context = "default",
 }: StatusBadgeProps) {
-  const config = statusConfig[status] ?? {
+  let spec = statusMap[status] ?? {
     label: status,
-    className:
-      "bg-gray-100 text-gray-700 border-gray-200",
+    tone: "gray" as const,
+    icon: Info,
   };
 
+  if (context === "complaint") {
+    if (status === "PENDING") {
+      spec = { label: "Chờ xử lý", tone: "amber", icon: Clock3 };
+    } else if (status === "REJECTED") {
+      spec = { label: "Bác bỏ", tone: "gray", icon: XCircle };
+    }
+  }
+
+  const Icon = spec.icon;
+
   return (
-    <span
-      className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-medium ${config.className}`}
-    >
-      {config.label}
+    <span className={`ad-badge ad-${spec.tone}`}>
+      <Icon className="h-3.5 w-3.5 shrink-0" />
+      <span>{spec.label}</span>
     </span>
   );
 }

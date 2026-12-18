@@ -2,34 +2,29 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  CheckCircle2,
-  XCircle,
-} from "lucide-react";
+import { CheckCircle2, Loader2, XCircle } from "lucide-react";
+
+import { useToast } from "@/components/v2/toast-provider";
 
 type Props = {
   complaintId: string;
 };
 
-export function ComplaintReviewActions({
-  complaintId,
-}: Props) {
+export function ComplaintReviewActions({ complaintId }: Props) {
   const router = useRouter();
+  const { showToast } = useToast();
 
-  const [resolutionNote, setResolutionNote] =
-    useState("");
-
+  const [resolutionNote, setResolutionNote] = useState("");
+  const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [activeAction, setActiveAction] = useState<"UPHOLD" | "REJECT" | null>(
+    null,
+  );
 
-  const [activeAction, setActiveAction] = useState<
-    "UPHOLD" | "REJECT" | null
-  >(null);
-
-  async function handleReview(
-    action: "UPHOLD" | "REJECT",
-  ) {
+  async function handleReview(action: "UPHOLD" | "REJECT") {
+    setError("");
     if (!resolutionNote.trim()) {
-      alert("Vui lòng nhập ghi chú xử lý.");
+      setError("Vui lòng nhập ghi chú kết quả xử lý khiếu nại.");
       return;
     }
 
@@ -38,45 +33,33 @@ export function ComplaintReviewActions({
       setActiveAction(action);
 
       const response = await fetch(
-        `/api/admin/complaints/${complaintId}/review`,
+        `/api/admin/complaints/${encodeURIComponent(complaintId)}/review`,
         {
           method: "POST",
-
-          headers: {
-            "Content-Type": "application/json",
-          },
-
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             action,
-            resolutionNote,
+            resolutionNote: resolutionNote.trim(),
           }),
         },
       );
 
-      const data = await response.json();
-
+      const data = await response.json().catch(() => ({}));
       if (!response.ok) {
-        throw new Error(
-          data.message ||
-            "Không thể xử lý khiếu nại",
-        );
+        throw new Error(data.message || "Không thể xử lý khiếu nại");
       }
 
-      alert(
+      showToast(
         action === "UPHOLD"
-          ? "Đã chấp nhận khiếu nại và gỡ tài liệu."
-          : "Đã bác khiếu nại và khôi phục tài liệu.",
+          ? "Đã chấp nhận khiếu nại và gỡ bỏ tài liệu."
+          : "Đã bác bỏ khiếu nại và khôi phục tài liệu.",
       );
-
       router.push("/admin/complaints");
       router.refresh();
-    } catch (error) {
-      const message =
-        error instanceof Error
-          ? error.message
-          : "Có lỗi xảy ra";
-
-      alert(message);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Có lỗi xảy ra";
+      setError(msg);
+      showToast(msg, "error");
     } finally {
       setLoading(false);
       setActiveAction(null);
@@ -84,72 +67,72 @@ export function ComplaintReviewActions({
   }
 
   return (
-    <section className="rounded-xl border bg-white p-4 sm:p-6">
-      <div className="min-w-0">
-        <h2 className="text-lg font-semibold">
-          Xử lý khiếu nại
-        </h2>
+    <section className="panel p-6">
+      <h2 className="text-lg font-bold">Xử lý khiếu nại</h2>
+      <p className="mt-1 text-sm text-[var(--muted)]">
+        Nhập ghi chú kết quả xác minh trước khi chấp nhận (gỡ tài liệu) hoặc bác
+        bỏ (khôi phục tài liệu).
+      </p>
 
-        <p className="mt-1 text-sm leading-6 text-muted-foreground">
-          Nhập ghi chú xử lý trước khi đưa ra quyết định.
-        </p>
-      </div>
-
-      {/* Ghi chú */}
-      <div className="mt-5 sm:mt-6">
-        <label className="mb-2 block text-sm font-medium">
-          Ghi chú xử lý
+      <div className="mt-5">
+        <label
+          htmlFor="complaint-detail-note"
+          className="mb-2 block text-sm font-semibold"
+        >
+          Ghi chú xử lý <span className="text-[var(--ad-red)]">*</span>
         </label>
-
         <textarea
+          id="complaint-detail-note"
           value={resolutionNote}
-          onChange={(e) =>
-            setResolutionNote(e.target.value)
-          }
-          placeholder="Nhập lý do và nội dung xử lý khiếu nại..."
+          onChange={(e) => {
+            setResolutionNote(e.target.value);
+            setError("");
+          }}
+          placeholder="Nhập căn cứ xác minh và kết luận xử lý..."
           disabled={loading}
-          rows={5}
-          className="min-h-32 w-full resize-y rounded-lg border bg-white px-3 py-2.5 text-base outline-none transition focus:border-black disabled:cursor-not-allowed disabled:bg-gray-50 disabled:opacity-70 sm:text-sm"
+          rows={4}
+          maxLength={2000}
+          className="ad-textarea"
         />
-
-        <p className="mt-2 text-xs leading-5 text-muted-foreground">
-          Ghi chú này sẽ được lưu lại cùng kết quả xử lý
-          khiếu nại.
-        </p>
       </div>
 
-      {/* Actions */}
-      <div className="mt-6 grid gap-3 sm:grid-cols-2">
+      {error && (
+        <p className="mt-3 text-sm font-semibold text-[var(--ad-red)]" role="alert">
+          {error}
+        </p>
+      )}
+
+      <div className="mt-5 flex flex-wrap gap-3">
         <button
           type="button"
           disabled={loading}
-          onClick={() =>
-            handleReview("UPHOLD")
-          }
-          className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-black px-4 py-3 text-sm font-medium text-white transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
+          onClick={() => handleReview("UPHOLD")}
+          className="ad-btn danger flex-1 sm:flex-none"
         >
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
-
-          {loading &&
-          activeAction === "UPHOLD"
+          {loading && activeAction === "UPHOLD" ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <CheckCircle2 className="h-4 w-4" />
+          )}
+          {loading && activeAction === "UPHOLD"
             ? "Đang xử lý..."
-            : "Chấp nhận khiếu nại"}
+            : "Chấp nhận khiếu nại & gỡ tài liệu"}
         </button>
 
         <button
           type="button"
           disabled={loading}
-          onClick={() =>
-            handleReview("REJECT")
-          }
-          className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-3 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+          onClick={() => handleReview("REJECT")}
+          className="ad-btn primary flex-1 sm:flex-none"
         >
-          <XCircle className="h-4 w-4 shrink-0" />
-
-          {loading &&
-          activeAction === "REJECT"
+          {loading && activeAction === "REJECT" ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <XCircle className="h-4 w-4" />
+          )}
+          {loading && activeAction === "REJECT"
             ? "Đang xử lý..."
-            : "Bác khiếu nại"}
+            : "Bác khiếu nại & khôi phục"}
         </button>
       </div>
     </section>

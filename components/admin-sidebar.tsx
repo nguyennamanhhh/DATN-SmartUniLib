@@ -3,190 +3,173 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useClerk } from "@clerk/nextjs";
-
 import {
-  CalendarCheck,
-  ChevronLeft,
-  ChevronRight,
-  FileCheck2,
-  Gauge,
+  BookOpen,
+  CalendarDays,
+  Files,
+  Flag,
+  LayoutDashboard,
   LogOut,
-  MessageSquareWarning,
-  X,
+  Moon,
+  ShieldCheck,
+  Sun,
 } from "lucide-react";
 
-type AdminSidebarProps = {
-  collapsed: boolean;
-  onToggle: () => void;
-  mobile?: boolean;
-  onNavigate?: () => void;
+import { useTheme } from "@/components/v2/theme-provider";
+import { getInitials } from "@/lib/ui-helpers";
+
+export type AdminShellUser = {
+  fullName: string;
+  email: string;
+  role: string;
 };
 
-const menuItems = [
-  {
-    title: "Dashboard",
-    href: "/admin",
-    icon: Gauge,
-  },
-  {
-    title: "Duyệt tài liệu",
-    href: "/admin/documents",
-    icon: FileCheck2,
-  },
-  {
-    title: "Khiếu nại",
-    href: "/admin/complaints",
-    icon: MessageSquareWarning,
-  },
-  {
-    title: "Quản lý booking",
-    href: "/admin/bookings",
-    icon: CalendarCheck,
-  },
-];
+type AdminSidebarProps = {
+  user: AdminShellUser;
+  counts: {
+    pendingDocs: number;
+    pendingComplaints: number;
+    overdueBookings: number;
+  };
+  mobileOpen: boolean;
+  onCloseMobile: () => void;
+};
 
 export function AdminSidebar({
-  collapsed,
-  onToggle,
-  mobile = false,
-  onNavigate,
+  user,
+  counts,
+  mobileOpen,
+  onCloseMobile,
 }: AdminSidebarProps) {
   const pathname = usePathname();
   const { signOut } = useClerk();
+  const { dark, mounted, toggleTheme } = useTheme();
 
   function isActive(href: string) {
-    if (href === "/admin") {
-      return pathname === "/admin";
-    }
-
-    return (
-      pathname === href ||
-      pathname.startsWith(`${href}/`)
-    );
+    if (href === "/admin") return pathname === "/admin";
+    return pathname === href || pathname.startsWith(`${href}/`);
   }
+
+  const initials = getInitials(user.fullName || user.email);
+  const roleLabel = user.role === "ADMIN" ? "Quản trị viên" : "Thủ thư";
+
+  const navItems = [
+    {
+      href: "/admin",
+      label: "Tổng quan",
+      icon: LayoutDashboard,
+      badge: null as number | null,
+      warn: false,
+    },
+    {
+      href: "/admin/documents",
+      label: "Quản lý tài liệu",
+      icon: Files,
+      badge: counts.pendingDocs,
+      warn: false,
+    },
+    {
+      href: "/admin/bookings",
+      label: "Quản lý đặt phòng",
+      icon: CalendarDays,
+      badge: null as number | null,
+      warn: false,
+    },
+    {
+      href: "/admin/complaints",
+      label: "Quản lý khiếu nại",
+      icon: Flag,
+      badge: counts.pendingComplaints,
+      warn: true,
+    },
+  ];
 
   return (
     <aside
-      className={`sticky top-0 flex h-screen shrink-0 flex-col border-r bg-white transition-all duration-300 ${
-        mobile
-          ? "w-64"
-          : collapsed
-            ? "w-24"
-            : "w-64"
-      }`}
+      id="admin-sidebar"
+      className={`sidebar ${mobileOpen ? "open" : ""}`}
+      aria-label="Thanh điều hướng quản trị"
     >
-      {/* Logo + Toggle / Close */}
-      <div
-        className={`flex h-16 items-center border-b ${
-          !mobile && collapsed
-            ? "justify-between px-3"
-            : "justify-between px-5"
-        }`}
+      <Link
+        className="brand"
+        href="/admin"
+        onClick={onCloseMobile}
+        aria-label="Trang quản trị SmartUniLib"
       >
-        <Link
-          href="/admin"
-          onClick={onNavigate}
-          className="min-w-0"
-        >
-          <p className="text-lg font-bold tracking-tight">
-            {!mobile && collapsed
-              ? "SUL"
-              : "SmartUniLib"}
-          </p>
+        <span className="brand-mark">
+          <BookOpen className="h-6 w-6" />
+        </span>
+        <span>
+          <strong>
+            SmartUni<span>Lib</span>
+          </strong>
+          <small>QUẢN TRỊ THƯ VIỆN</small>
+        </span>
+      </Link>
 
-          {(mobile || !collapsed) && (
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              Administration Portal
-            </p>
-          )}
-        </Link>
-
-        <button
-          type="button"
-          onClick={onToggle}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-gray-500 transition hover:bg-gray-100 hover:text-black"
-          title={
-            mobile
-              ? "Đóng menu"
-              : collapsed
-                ? "Mở rộng sidebar"
-                : "Thu gọn sidebar"
-          }
-        >
-          {mobile ? (
-            <X className="h-5 w-5" />
-          ) : collapsed ? (
-            <ChevronRight className="h-5 w-5" />
-          ) : (
-            <ChevronLeft className="h-5 w-5" />
-          )}
-        </button>
+      <div className="ad-role">
+        <ShieldCheck className="h-[17px] w-[17px] shrink-0" />
+        <strong>Không gian quản trị</strong>
       </div>
 
-      {/* Menu */}
-      <nav className="flex-1 space-y-1 p-3">
-        {menuItems.map((item) => {
-          const Icon = item.icon;
-          const active = isActive(item.href);
+      <div className="sidebar-body">
+        <div className="nav-label">QUẢN LÝ HỆ THỐNG</div>
+        <nav aria-label="Điều hướng quản trị">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = isActive(item.href);
 
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={onNavigate}
-              title={
-                !mobile && collapsed
-                  ? item.title
-                  : undefined
-              }
-              className={`flex items-center rounded-lg text-sm font-medium transition ${
-                !mobile && collapsed
-                  ? "justify-center px-3 py-3"
-                  : "gap-3 px-3 py-2.5"
-              } ${
-                active
-                  ? "bg-black text-white"
-                  : "text-gray-700 hover:bg-gray-100 hover:text-black"
-              }`}
-            >
-              <Icon className="h-5 w-5 shrink-0" />
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={onCloseMobile}
+                aria-current={active ? "page" : undefined}
+                className={`nav-link ${active ? "active" : ""}`}
+              >
+                <Icon className="h-[19px] w-[19px]" />
+                <span>{item.label}</span>
+                {item.badge !== null && (
+                  <span className={`nav-count ${item.warn ? "warn" : ""}`}>
+                    {item.badge}
+                  </span>
+                )}
+              </Link>
+            );
+          })}
+        </nav>
 
-              {(mobile || !collapsed) && (
-                <span>{item.title}</span>
-              )}
-            </Link>
-          );
-        })}
-      </nav>
+        <div className="nav-label secondary">HỆ THỐNG</div>
+        <nav aria-label="Tùy chọn hệ thống">
+          <button type="button" className="nav-link" onClick={toggleTheme}>
+            {mounted && dark ? (
+              <Sun className="h-[19px] w-[19px]" />
+            ) : (
+              <Moon className="h-[19px] w-[19px]" />
+            )}
+            <span>{mounted && dark ? "Giao diện sáng" : "Giao diện tối"}</span>
+          </button>
 
-      {/* Đăng xuất */}
-      <div className="border-t p-3">
-        <button
-          type="button"
-          onClick={() =>
-            signOut({
-              redirectUrl: "/sign-in",
-            })
-          }
-          title={
-            !mobile && collapsed
-              ? "Đăng xuất"
-              : undefined
-          }
-          className={`flex w-full items-center rounded-lg text-red-600 transition hover:bg-red-50 ${
-            !mobile && collapsed
-              ? "justify-center px-3 py-3"
-              : "gap-3 px-3 py-2.5"
-          }`}
-        >
-          <LogOut className="h-5 w-5 shrink-0" />
+          <button
+            type="button"
+            className="nav-link danger-link"
+            onClick={() => signOut({ redirectUrl: "/sign-in" })}
+          >
+            <LogOut className="h-[19px] w-[19px]" />
+            <span>Đăng xuất</span>
+          </button>
+        </nav>
+      </div>
 
-          {(mobile || !collapsed) && (
-            <span className="text-sm font-medium">
-              Đăng xuất
-            </span>
-          )}
-        </button>
+      <div className="sidebar-footer">
+        <div className="profile cursor-default">
+          <span className="avatar">{initials}</span>
+          <span className="profile-text">
+            <strong>{user.fullName}</strong>
+            <small>{roleLabel}</small>
+          </span>
+          <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--muted)]" />
+        </div>
       </div>
     </aside>
   );
