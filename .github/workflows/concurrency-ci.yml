@@ -1,4 +1,3 @@
-
 name: SmartUniLib Concurrency CI
 
 on:
@@ -35,8 +34,13 @@ jobs:
       - name: Check repair-sessions.mjs syntax
         run: node --check tests/concurrency/repair-sessions.mjs
 
+      - name: Check ci-integration.mjs syntax
+        run: node --check tests/concurrency/ci-integration.mjs
+
       - name: Setup Grafana k6
         uses: grafana/setup-k6-action@v1
+        with:
+          k6-version: "2.4.0"
 
       - name: Check k6 installation
         run: k6 version
@@ -69,9 +73,11 @@ jobs:
       DATABASE_URL: mysql://root:ci-local-password@127.0.0.1:3306/smartunilib_ci
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
           node-version: "24.12.0"
 
@@ -83,7 +89,8 @@ jobs:
           npx prisma generate
           npx prisma db push --skip-generate
 
-      - uses: grafana/setup-k6-action@v1
+      - name: Setup Grafana k6
+        uses: grafana/setup-k6-action@v1
         with:
           k6-version: "2.4.0"
 
@@ -91,23 +98,54 @@ jobs:
         env:
           NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.CI_CLERK_PUBLISHABLE_KEY }}
           CLERK_SECRET_KEY: ${{ secrets.CI_CLERK_SECRET_KEY }}
+
         run: |
+          echo "Checking Clerk development configuration..."
+
+          if [[ "${CLERK_SECRET_KEY:-}" != sk_test_* ]] || [[ "${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:-}" != pk_test_* ]]; then
+            echo "ERROR: Missing or invalid Clerk development keys"
+            exit 1
+          fi
+
+          echo "Clerk development key format verified"
+          echo "Starting Next.js development server..."
+
           npm run dev -- --hostname 127.0.0.1 > "$RUNNER_TEMP/server.log" 2>&1 &
           SERVER_PID=$!
+
           trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
 
+          STATUS="000"
+
           for i in $(seq 1 60); do
-            STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+            if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+              echo "ERROR: Next.js server stopped unexpectedly"
+              exit 1
+            fi
+
+            STATUS=$(curl -s --max-time 5 \
+              -H "Accept: application/json" \
+              -o /dev/null \
+              -w "%{http_code}" \
               http://127.0.0.1:3000/api/dev/auth-check || true)
 
-            if [ "$STATUS" = "401" ]; then
+            echo "Attempt $i - HTTP $STATUS"
+
+            if [ "$STATUS" = "401" ] || [ "$STATUS" = "307" ]; then
+              echo "Server is responding"
               break
             fi
 
             sleep 2
           done
 
-          test "$STATUS" = "401"
+          if [ "$STATUS" != "401" ] && [ "$STATUS" != "307" ]; then
+            echo "ERROR: Server readiness check failed"
+            echo "Last HTTP status: $STATUS"
+            exit 1
+          fi
+
+          echo "Starting real concurrent booking tests..."
 
           node tests/concurrency/ci-integration.mjs
 
