@@ -1,0 +1,15 @@
+test_id,scenario,expected,actual,result,evidence
+TC01,Upload form,Valid PDF and metadata,PDF and metadata entered,PASS,01-upload-form.png
+TC02,Upload document,HTTP 201,HTTP 201,PASS,02-upload-success.png
+TC03,Database before approval,PENDING,PENDING,PASS,03-db-pending.png
+TC04,Student downloads pending document,HTTP 403,HTTP 403,PASS,04-pending-download-denied.png
+TC05,Student calls review API,HTTP 403,HTTP 403,PASS,05-student-review-denied.png
+TC06,Admin approves document,HTTP 200,HTTP 200,PASS,06-admin-approve-success.png
+TC07,Database after approval,APPROVED,APPROVED,PASS,07-db-approved.png
+TC08,Search by title,Matching document,,,08-search-title.png
+TC09,Search by subject,Matching document,,,09-search-subject.png
+TC10,Search unknown keyword,No matching results,,,10-search-empty.png
+TC11,View document details,Document details displayed,,,11-document-detail.png
+TC12,Download approved PDF,PDF accessible,,,12-download-success.png
+TC13,Unauthenticated download,Access denied or login redirect,,,13-unauthenticated-download.png
+TC14,Verify document audit log,UPLOADED and APPROVED,,,14-document-audit-log.png
