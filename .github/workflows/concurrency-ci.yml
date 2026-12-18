@@ -43,3 +43,78 @@ jobs:
 
       - name: Verify test documentation
         run: test -f tests/concurrency/README.md
+        
+    integration-test:
+    name: Real booking integration test (20/50)
+    if: github.event_name == 'workflow_dispatch'
+    needs: validate-concurrency-scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: ci-local-password
+          MARIADB_DATABASE: smartunilib_ci
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      DATABASE_URL: mysql://root:ci-local-password@127.0.0.1:3306/smartunilib_ci
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Prepare test database
+        run: |
+          npx prisma generate
+          npx prisma db push --skip-generate
+
+      - uses: grafana/setup-k6-action@v1
+        with:
+          k6-version: "2.4.0"
+
+      - name: Run real integration tests
+        env:
+          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.CI_CLERK_PUBLISHABLE_KEY }}
+          CLERK_SECRET_KEY: ${{ secrets.CI_CLERK_SECRET_KEY }}
+        run: |
+          npm run dev -- --hostname 127.0.0.1 > "$RUNNER_TEMP/server.log" 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+
+          for i in $(seq 1 60); do
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+              http://127.0.0.1:3000/api/dev/auth-check || true)
+
+            if [ "$STATUS" = "401" ]; then
+              break
+            fi
+
+            sleep 2
+          done
+
+          test "$STATUS" = "401"
+
+          node tests/concurrency/ci-integration.mjs
+
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: concurrency-evidence-${{ github.run_id }}
+          path: tests/concurrency/results/
+          if-no-files-found: warn
