@@ -6,7 +6,13 @@ export async function GET() {
     return new Response(null, { status: 404 });
   }
 
+  const trace = process.env.GITHUB_ACTIONS === "true";
+
+  if (trace) console.log("[CI] Route entered");
+
   const { userId } = await auth();
+
+  if (trace) console.log("[CI] Route check completed");
 
   return NextResponse.json(
     {
