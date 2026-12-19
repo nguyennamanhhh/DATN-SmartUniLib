@@ -141,7 +141,7 @@ async function runTest(count) {
         "run",
         "-e", `USERS=${count}`,
         "-e", `RUN_ID=${runId}`,
-        "-e", "BASE_URL=http://127.0.0.1:3000",
+        "-e", "BASE_URL=http://localhost:3000",
         "-e", `ROOM_ID=${room.id}`,
         "-e", `START_TIME=${startTime.toISOString()}`,
         "-e", `END_TIME=${endTime.toISOString()}`,
@@ -221,7 +221,7 @@ try {
 
             try {
                 response = await fetch(
-                    "http://127.0.0.1:3000/api/dev/auth-check",
+                    "http://localhost:3000/api/dev/auth-check",
                     {
                         headers: {
                             Authorization: `Bearer ${token.jwt}`,
@@ -247,7 +247,7 @@ try {
             console.log("Checking booking API readiness...");
 
             const bookingProbe = await fetch(
-                "http://127.0.0.1:3000/api/rooms/ci-readiness/book",
+                "http://localhost:3000/api/rooms/ci-readiness/book",
                 {
                     method: "POST",
                     headers: {
