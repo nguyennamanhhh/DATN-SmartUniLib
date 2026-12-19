@@ -37,7 +37,6 @@ async function clerk(path, method, body) {
         );
 
         if (response.status === 429) {
-            await sleep(12000);
             continue;
         }
 
@@ -205,12 +204,76 @@ try {
         });
 
         entry.sessionId = session.id;
+        if (i === 0) {
+            console.log("Checking authenticated API readiness...");
+
+            const token = await clerk(
+                `/sessions/${entry.sessionId}/tokens`,
+                "POST",
+                {}
+            );
+
+            if (!token.jwt) {
+                throw new Error("Missing test JWT");
+            }
+
+            let response;
+
+            try {
+                response = await fetch(
+                    "http://127.0.0.1:3000/api/dev/auth-check",
+                    {
+                        headers: {
+                            Authorization: `Bearer ${token.jwt}`,
+                            Accept: "application/json",
+                        },
+                        redirect: "manual",
+                        signal: AbortSignal.timeout(15000),
+                    }
+                );
+            } catch (error) {
+                throw new Error(
+                    `Auth readiness failed: ${error.cause?.code || error.name}`
+                );
+            }
+
+            console.log("Authenticated API HTTP:", response.status);
+
+            if (response.status !== 200) {
+                throw new Error("Authenticated API is not ready");
+            }
+
+            console.log("Authenticated API: PASS");
+            console.log("Checking booking API readiness...");
+
+            const bookingProbe = await fetch(
+                "http://127.0.0.1:3000/api/rooms/ci-readiness/book",
+                {
+                    method: "POST",
+                    headers: {
+                        Authorization: `Bearer ${token.jwt}`,
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({}),
+                    redirect: "manual",
+                    signal: AbortSignal.timeout(15000),
+                }
+            );
+
+            console.log("Booking API HTTP:", bookingProbe.status);
+
+            if (bookingProbe.status !== 400) {
+                throw new Error("Booking API is not ready");
+            }
+
+            console.log("Booking API readiness: PASS");
+        }
     }
 
     console.log("Prepared 50 test accounts");
 
     const pass20 = await runTest(20);
-    const pass50 = await runTest(50);
+    const pass50 = pass20 && await runTest(50);
 
     if (!pass20 || !pass50) {
         process.exitCode = 1;
